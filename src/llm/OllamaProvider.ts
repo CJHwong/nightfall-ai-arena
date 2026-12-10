@@ -15,11 +15,19 @@ export class OllamaProvider extends LLMProvider {
   constructor(config: {
     model?: string;
     baseUrl?: string;
+    signal?: AbortSignal;
   }) {
     super();
     this.model = config.model ?? 'llama3.2';
+    const signal = config.signal;
     this.client = new Ollama({
       host: config.baseUrl ?? 'http://localhost:11434',
+      ...(signal ? {
+        fetch: (input, init) => fetch(input, {
+          ...init,
+          signal: init?.signal ? AbortSignal.any([init.signal, signal]) : signal,
+        }),
+      } : {}),
     });
   }
 
