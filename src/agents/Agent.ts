@@ -169,6 +169,7 @@ export class Agent {
   readonly playerName: string;
 
   private readonly provider: LLMProvider;
+  private readonly signal: AbortSignal | undefined;
   private readonly memory: AgentMemoryManager;
   private readonly promptBuilder: PromptBuilder;
   private readonly responseParser: ResponseParser;
@@ -187,7 +188,8 @@ export class Agent {
   constructor(config: AgentConfig, locale: Locale) {
     this.playerId = config.playerId;
     this.playerName = config.playerName;
-    this.provider = createProvider(config.llmConfig);
+    this.signal = config.signal;
+    this.provider = createProvider(config.llmConfig, this.signal);
     this.memory = createAgentMemory(config.playerId);
     this.promptBuilder = createPromptBuilder(locale);
     this.responseParser = createResponseParser();
@@ -230,6 +232,7 @@ export class Agent {
     allPlayers: readonly Player[],
     round: number
   ): Promise<AgentDecision> {
+    this.signal?.throwIfAborted();
     // Update suspicions based on new events
     this.updateSuspicionsFromEvents(events, allPlayers);
 
@@ -296,6 +299,7 @@ export class Agent {
     let lastError: Error | null = null;
 
     for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+      this.signal?.throwIfAborted();
       try {
         // Use temperature 0 for structured output (more deterministic)
         // Note: maxTokens is not specified - let the provider use its default
@@ -312,6 +316,7 @@ export class Agent {
           ? await this.withTimeout(llmPromise, this.decisionTimeoutMs)
           : await llmPromise;
 
+        this.signal?.throwIfAborted();
         // Parse response
         const parsed = this.responseParser.parse(
           response.content,
@@ -337,6 +342,7 @@ export class Agent {
         });
         lastError = new Error(`Parse error: ${parsed.error}`);
       } catch (error) {
+        this.signal?.throwIfAborted();
         lastError = error instanceof Error ? error : new Error(String(error));
         this.emitError(attempt, MAX_RETRIES, lastError.message);
 

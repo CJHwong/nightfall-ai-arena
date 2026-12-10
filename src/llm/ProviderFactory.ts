@@ -12,7 +12,7 @@ import { HumanProvider } from './HumanProvider.js';
 /**
  * Create an LLM provider from configuration
  */
-export function createProvider(config: LLMProviderConfig): LLMProvider {
+export function createProvider(config: LLMProviderConfig, signal?: AbortSignal): LLMProvider {
   switch (config.type) {
     case 'openai':
       if (!config.apiKey) {
@@ -20,12 +20,14 @@ export function createProvider(config: LLMProviderConfig): LLMProvider {
       }
       return new OpenAIProvider({
         apiKey: config.apiKey,
+        ...(signal && { signal }),
         ...(config.model && { model: config.model }),
         ...(config.baseUrl && { baseUrl: config.baseUrl }),
       });
 
     case 'ollama':
       return new OllamaProvider({
+        ...(signal && { signal }),
         ...(config.model && { model: config.model }),
         ...(config.baseUrl && { baseUrl: config.baseUrl }),
       });

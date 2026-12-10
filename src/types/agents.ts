@@ -40,6 +40,7 @@ export type AgentErrorCallback = (info: AgentErrorInfo) => void;
 
 /** Configuration for creating an agent */
 export interface AgentConfig {
+  readonly signal?: AbortSignal;
   readonly playerId: string;
   readonly playerName: string;
   readonly roleId: RoleId;

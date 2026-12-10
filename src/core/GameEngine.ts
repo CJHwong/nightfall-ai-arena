@@ -69,6 +69,7 @@ async function processBatched<T, R>(
 export interface GameEngineOptions {
   readonly config: GameConfig;
   readonly playerNames: readonly string[];
+  readonly signal?: AbortSignal;
   /** Direct per-player LLM configs (use either this or modelAssignment) */
   readonly llmConfigs?: Record<string, LLMProviderConfig>;
   /** Model assignment strategy (use either this or llmConfigs) */
@@ -100,6 +101,7 @@ export interface GameEngineOptions {
  */
 export class GameEngine {
   private readonly locale: Locale;
+  private readonly signal: AbortSignal | undefined;
   private readonly i18n: I18nStrings;
   private readonly discussionRounds: number;
   /**
@@ -126,6 +128,7 @@ export class GameEngine {
     const { config, playerNames, llmConfigs, modelAssignment, personaAssignment, onStream, listenerBatchSize, onDebug, onError, decisionTimeoutMs } = options;
 
     this.locale = config.locale;
+    this.signal = options.signal;
     this.i18n = getI18n(config.locale);
     this.discussionRounds = config.discussionRounds;
     this.listenerBatchSize = listenerBatchSize ?? 2;
@@ -194,6 +197,7 @@ export class GameEngine {
         roleId: player.roleId,
         faction: player.faction,
         llmConfig,
+        ...(this.signal ? { signal: this.signal } : {}),
         ...(onStream ? { onStream } : {}),
         ...(player.persona ? { persona: player.persona } : {}),
         ...(onDebug ? { onDebug } : {}),
@@ -311,12 +315,15 @@ export class GameEngine {
    * Run the main game loop
    */
   async run(): Promise<Faction> {
+    this.signal?.throwIfAborted();
     await this.start();
 
     while (!this.phaseManager.isGameOver(this.state)) {
+      this.signal?.throwIfAborted();
       await this.processCurrentPhase();
     }
 
+    this.signal?.throwIfAborted();
     return this.state.getWinner()!;
   }
 

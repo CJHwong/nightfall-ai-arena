@@ -11,14 +11,17 @@ export class OpenAIProvider extends LLMProvider {
   readonly type: LLMProviderType = 'openai';
   private readonly model: string;
   private readonly client: OpenAI;
+  private readonly signal: AbortSignal | undefined;
 
   constructor(config: {
     apiKey: string;
     model?: string;
     baseUrl?: string;
+    signal?: AbortSignal;
   }) {
     super();
     this.model = config.model ?? 'gpt-4o';
+    this.signal = config.signal;
     this.client = new OpenAI({
       apiKey: config.apiKey,
       baseURL: config.baseUrl ?? 'https://api.openai.com/v1',
@@ -99,7 +102,9 @@ export class OpenAIProvider extends LLMProvider {
         }
       }
 
-      const response = await this.client.chat.completions.create(params);
+      const response = await this.client.chat.completions.create(
+        params, this.signal ? { signal: this.signal } : undefined
+      );
       const choice = response.choices[0];
 
       if (!choice) {
@@ -167,7 +172,9 @@ export class OpenAIProvider extends LLMProvider {
     let fullContent = '';
     let finishReason: string | null = null;
 
-    const stream = await this.client.chat.completions.create(params);
+    const stream = await this.client.chat.completions.create(
+      params, this.signal ? { signal: this.signal } : undefined
+    );
 
     for await (const chunk of stream) {
       const delta = chunk.choices[0]?.delta;

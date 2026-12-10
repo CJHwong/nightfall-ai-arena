@@ -6,12 +6,13 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import {
   createGameEngine,
   type GameConfig,
+  type GameEngine,
   type GameEvent,
 } from '../src/index.js';
 
 describe('GameEngine Integration Tests', () => {
   // Helper to create a game with mock LLM
-  function createTestGame(config: Partial<GameConfig> = {}): GameEngine {
+  function createTestGame(config: Partial<GameConfig> = {}, signal?: AbortSignal): GameEngine {
     const defaultConfig: GameConfig = {
       locale: 'en',
       playerCount: 6,
@@ -30,6 +31,7 @@ describe('GameEngine Integration Tests', () => {
     return createGameEngine({
       config: finalConfig,
       playerNames,
+      ...(signal ? { signal } : {}),
       llmConfigs: {
         default: {
           type: 'mock',
@@ -38,6 +40,16 @@ describe('GameEngine Integration Tests', () => {
       },
     });
   }
+
+  it('stops after the game is cancelled', async () => {
+    const controller = new AbortController();
+    const game = createTestGame({}, controller.signal);
+    game.subscribe(event => {
+      if (event.type === 'game_start') controller.abort();
+    });
+
+    await expect(game.run()).rejects.toMatchObject({ name: 'AbortError' });
+  });
 
   describe('Game Initialization', () => {
     it('should initialize game with correct player count', () => {
